@@ -1,0 +1,28 @@
+
+# Data processing
+pandas
+numpy
+openpyxl
+
+# Visualization
+matplotlib
+altair
+
+# Machine Learning
+scikit-learn
+statsmodels
+prophet
+xgboost
+
+# Deep Learning and Time Series Foundation Model
+torch
+chronos-forecasting>=3.0
+
+# Backend
+fastapi
+uvicorn
+python-multipart
+
+# Frontend
+streamlit
+requests
