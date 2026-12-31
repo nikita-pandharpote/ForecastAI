@@ -1,8 +1,6 @@
 
 import numpy as np
 import pandas as pd
-from src.chronos_model import chronos_forecast
-
 from src.model_selection_strategy import select_eligible_models
 
 from src.simple_forecasting_models import (
@@ -614,12 +612,17 @@ def run_model_comparison(
     # ==============================================
     # 11. CHRONOS-3
     # ==============================================
+        # ==============================================
+    # 11. CHRONOS-3
+    # ==============================================
 
     if "Chronos" in eligible_models:
 
         print("\nEvaluating Chronos-3...")
 
         try:
+            # Lazy import: load Chronos only when required.
+            from src.chronos_model import chronos_forecast
 
             chronos_predictions = chronos_forecast(
                 train,
@@ -628,7 +631,7 @@ def run_model_comparison(
 
             chronos_predictions = np.asarray(
                 chronos_predictions
-            ).reshape(-1)
+            ).flatten()
 
             if len(chronos_predictions) != len(test):
                 raise ValueError(
@@ -640,17 +643,13 @@ def run_model_comparison(
                 chronos_predictions
             )
 
-            print("Chronos-3 completed.")
+            print("Chronos-3 evaluation completed.")
 
         except Exception as error:
-
             print("Chronos-3 skipped:", error)
 
-
-    
-
     # ==============================================
-    # 11. MACHINE LEARNING MODELS
+    # 12. MACHINE LEARNING MODELS
     # ==============================================
 
     ml_models = [

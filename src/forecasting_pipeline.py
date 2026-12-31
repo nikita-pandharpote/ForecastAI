@@ -1,8 +1,6 @@
 
 import numpy as np
 import pandas as pd
-from src.chronos_model import chronos_forecast
-
 from src.simple_forecasting_models import (
     naive_forecast,
     moving_average_forecast,
@@ -317,9 +315,16 @@ def run_forecasting_pipeline(
     # CHRONOS-3
     # ======================================
 
+        # ======================================
+    # CHRONOS-3
+    # ======================================
+
     elif selected_model == "Chronos":
 
         print("\nGenerating Chronos-3 Forecast...")
+
+        # Load Chronos only when selected.
+        from src.chronos_model import chronos_forecast
 
         forecast_values = chronos_forecast(
             series,
