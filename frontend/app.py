@@ -1,3 +1,4 @@
+import os
 import ast
 import sys
 from html import escape
@@ -28,7 +29,17 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-API_URL = "http://127.0.0.1:8000/forecast"
+# ==========================================
+# BACKEND API CONFIGURATION
+# ==========================================
+
+try:
+    API_URL = st.secrets["FORECAST_API_URL"]
+except Exception:
+    API_URL = os.getenv(
+        "FORECAST_API_URL",
+        "http://127.0.0.1:8000/forecast"
+    )
 HORIZON_OPTIONS = [7, 15, 30, 60, 90, 180, 365]
 FORECAST_SKIP_COLUMNS = {"Date", "Predicted", "Best_Model", "Lower", "Upper", "lower", "upper"}
 
