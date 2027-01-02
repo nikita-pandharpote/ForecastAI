@@ -55,12 +55,16 @@ def home():
 
 @app.get("/health")
 def health_check():
+    chronos_setting = os.getenv(
+        "FORECASTAI_ENABLE_CHRONOS",
+        "NOT_SET"
+    )
+
     return {
         "status": "healthy",
-        "chronos_enabled": (
-            os.getenv("FORECASTAI_ENABLE_CHRONOS", "true").lower()
-            in ("true", "1", "yes")
-        )
+        "chronos_env_value": chronos_setting,
+        "chronos_enabled": chronos_setting.lower()
+        in ("true", "1", "yes")
     }
 
 
