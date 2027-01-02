@@ -1,4 +1,6 @@
 
+import os
+
 import numpy as np
 import pandas as pd
 from src.simple_forecasting_models import (
@@ -310,20 +312,26 @@ def run_forecasting_pipeline(
             model,
             periods=periods
         )
-
-    # ======================================
-    # CHRONOS-3
-    # ======================================
-
-        # ======================================
+        
+     # ======================================
     # CHRONOS-3
     # ======================================
 
     elif selected_model == "Chronos":
 
+        ENABLE_CHRONOS = (
+            os.getenv("FORECASTAI_ENABLE_CHRONOS", "true").lower()
+            in ("true", "1", "yes")
+        )
+
+        if not ENABLE_CHRONOS:
+            raise RuntimeError(
+                "Chronos is disabled on this deployment. "
+                "Please select another eligible forecasting model."
+            )
+
         print("\nGenerating Chronos-3 Forecast...")
 
-        # Load Chronos only when selected.
         from src.chronos_model import chronos_forecast
 
         forecast_values = chronos_forecast(
@@ -336,7 +344,6 @@ def run_forecasting_pipeline(
     # ======================================
 
     elif selected_model == "Linear Regression":
-
         print("\nRetraining Linear Regression on complete dataset...")
 
         feature_df = create_features(series.rename("sales"))

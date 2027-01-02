@@ -1,4 +1,4 @@
-
+import os
 import numpy as np
 import pandas as pd
 from src.model_selection_strategy import select_eligible_models
@@ -330,15 +330,20 @@ def run_model_comparison(
     # MODEL SELECTION
     # ----------------------------------------------
 
-    eligible_models = select_eligible_models(
-        len(series)
-    )
-
-    print("\nEligible Models:")
-    print(eligible_models)
-
-    model_results = {}
-    trained_models = {}
+    eligible_models = list(
+        select_eligible_models(len(series))
+        )
+    ENABLE_CHRONOS = (
+        os.getenv("FORECASTAI_ENABLE_CHRONOS", "true").lower()
+        in ("true", "1", "yes")
+        )
+    if not ENABLE_CHRONOS and "Chronos" in eligible_models:
+        eligible_models.remove("Chronos")
+        print("\nChronos disabled by deployment configuration.")
+        print("\nEligible Models:")
+        print(eligible_models)
+        model_results = {}
+        trained_models = {}
 
     # ----------------------------------------------
     # FREQUENCY DETECTION
@@ -609,9 +614,7 @@ def run_model_comparison(
         except Exception as error:
 
             print("Holt-Winters skipped:", error)
-    # ==============================================
-    # 11. CHRONOS-3
-    # ==============================================
+   
         # ==============================================
     # 11. CHRONOS-3
     # ==============================================

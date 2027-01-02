@@ -1,7 +1,9 @@
 
+import logging
+import os
+import traceback
 from pathlib import Path
 
-import json
 import pandas as pd
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -11,6 +13,16 @@ from src.automated_forecasting_engine import (
     run_automated_forecasting_engine
 )
 
+# ==========================================
+# LOGGING
+# ==========================================
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
 
 # ==========================================
 # FASTAPI APPLICATION
@@ -22,16 +34,13 @@ app = FastAPI(
     version="1.0.0"
 )
 
-
-# Allow communication from Streamlit
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8501"],
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"]
 )
-
 
 # ==========================================
 # HEALTH CHECK
@@ -47,7 +56,10 @@ def home():
 @app.get("/health")
 def health_check():
     return {
-        "status": "healthy"
+        "status": "healthy",
+        "chronos_enabled": os.getenv(
+            "ENABLE_CHRONOS", "true"
+        ).lower() == "true"
     }
 
 
@@ -64,8 +76,6 @@ def generate_forecast(
 ):
 
     try:
-
-        # Validate file type
         filename = file.filename or ""
         extension = Path(filename).suffix.lower()
 
@@ -81,7 +91,8 @@ def generate_forecast(
                 detail="Forecast periods must be between 1 and 365."
             )
 
-        # Read uploaded dataset
+        logger.info("Receiving dataset: %s", filename)
+
         if extension == ".csv":
             df = pd.read_csv(file.file)
         else:
@@ -93,11 +104,9 @@ def generate_forecast(
                 detail="Uploaded dataset is empty."
             )
 
-        print("\nDataset received through API")
-        print("Filename:", filename)
-        print("Shape:", df.shape)
+        logger.info("Dataset shape: %s", df.shape)
+        logger.info("Starting forecasting pipeline.")
 
-        # Run existing forecasting engine
         results = run_automated_forecasting_engine(
             df=df,
             date_col=date_col,
@@ -109,23 +118,7 @@ def generate_forecast(
             output_dir="Data/Processed"
         )
 
-        # ==========================================
-        # GET CLEANING DETAILS
-        # ==========================================
-
         cleaning_details = results["cleaning_details"]
-
-        cleaned_missing_values = cleaning_details.get(
-            "missing_values_after_cleaning"
-        )
-
-        cleaned_outliers = cleaning_details.get(
-            "outliers_after_cleaning"
-        )
-
-        # ==========================================
-        # PREPARE MODEL COMPARISON RESPONSE
-        # ==========================================
 
         comparison_df = results["model_comparison"].copy()
 
@@ -136,13 +129,9 @@ def generate_forecast(
                 .reset_index()
             )
 
-        comparison_records = json.loads(
-            comparison_df.to_json(orient="records")
+        comparison_records = comparison_df.to_dict(
+            orient="records"
         )
-
-        # ==========================================
-        # PREPARE FORECAST RESPONSE
-        # ==========================================
 
         forecast_df = results["forecast"].copy()
 
@@ -150,34 +139,28 @@ def generate_forecast(
             forecast_df["Date"]
         ).dt.strftime("%Y-%m-%d")
 
-        forecast_records = json.loads(
-            forecast_df.to_json(orient="records")
+        forecast_records = forecast_df.to_dict(
+            orient="records"
         )
-
-        # ==========================================
-        # CONVERT BEST MODEL TO JSON-FRIENDLY FORMAT
-        # ==========================================
 
         best_model_result = results["best_model"]
 
         if isinstance(best_model_result, dict):
-
             best_model_response = [
                 {
-                    "group": list(group_values),
+                    "group": (
+                        list(group_values)
+                        if isinstance(group_values, tuple)
+                        else [group_values]
+                    ),
                     "target": target_name,
                     "model": model_name
                 }
                 for (group_values, target_name), model_name
                 in best_model_result.items()
             ]
-
         else:
             best_model_response = best_model_result
-
-        # ==========================================
-        # PREPARE FINAL RESPONSE
-        # ==========================================
 
         response = {
             "status": "success",
@@ -192,7 +175,6 @@ def generate_forecast(
             "forecasting_ready": cleaning_details["forecasting_ready"],
             "frequency": cleaning_details["frequency"],
 
-            # Cleaning quality metrics
             "original_missing_values": cleaning_details.get(
                 "original_missing_values"
             ),
@@ -202,8 +184,12 @@ def generate_forecast(
             "missing_values_after_imputation": cleaning_details.get(
                 "missing_values_after_imputation"
             ),
-            "cleaned_missing_values": cleaned_missing_values,
-            "cleaned_outliers": cleaned_outliers,
+            "cleaned_missing_values": cleaning_details.get(
+                "missing_values_after_cleaning"
+            ),
+            "cleaned_outliers": cleaning_details.get(
+                "outliers_after_cleaning"
+            ),
 
             "duplicate_rows_detected": cleaning_details.get(
                 "duplicate_rows_detected"
@@ -226,17 +212,22 @@ def generate_forecast(
             }
         }
 
+        logger.info("Forecast completed successfully.")
+
         return response
 
     except HTTPException:
         raise
 
     except Exception as error:
-        print("Forecasting API Error:", str(error))
+        logger.exception("Forecasting API failed.")
+
         raise HTTPException(
             status_code=500,
-            detail=str(error)
+            detail=f"Forecasting failed: {type(error).__name__}: {str(error)}"
         )
 
     finally:
-        file.file.close()
+        await_close = getattr(file.file, "close", None)
+        if await_close:
+            await_close()
