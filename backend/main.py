@@ -57,9 +57,10 @@ def home():
 def health_check():
     return {
         "status": "healthy",
-        "chronos_enabled": os.getenv(
-            "ENABLE_CHRONOS", "true"
-        ).lower() == "true"
+        "chronos_enabled": (
+            os.getenv("FORECASTAI_ENABLE_CHRONOS", "true").lower()
+            in ("true", "1", "yes")
+        )
     }
 
 
